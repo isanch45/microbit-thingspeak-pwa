@@ -2,6 +2,16 @@
 
 Aplicació web estàtica per visualitzar lectures de micro:bit localment des de Chrome (ChromeOS, Windows, macOS i Linux) mitjançant **Web Serial i USB**, amb enviament opcional a ThingSpeak.
 
+## Autoria i crèdits
+
+**Ideació, disseny pedagògic i coordinació del desenvolupament:** Ignasi Sánchez Rodríguez.
+
+**Marc educatiu:** Mentoria 4.0 — CRP Anoia.
+
+**Desenvolupament tecnològic:** assistit amb eines d'intel·ligència artificial, sota la direcció, supervisió i validació del mentor.
+
+Aquesta menció reconeix les aportacions a la proposta i al seu desenvolupament; no estableix una declaració de titularitat exclusiva ni substitueix els crèdits de les llibreries, eines o recursos de tercers.
+
 ## Ús en mode local (sense compte ni clau de ThingSpeak)
 1. Obre la [PWA publicada](https://isanch45.github.io/microbit-thingspeak-pwa/) amb Chrome.
 2. Programa les micro:bits perquè l'emissora enviï les lectures CSV per ràdio (grup 23) i la receptora escrigui cada missatge al port sèrie USB a 115200 bauds.
