@@ -12,6 +12,16 @@ Aplicació web estàtica per visualitzar lectures de micro:bit localment des de 
 
 Aquesta menció reconeix les aportacions a la proposta i al seu desenvolupament; no estableix una declaració de titularitat exclusiva ni substitueix els crèdits de les llibreries, eines o recursos de tercers.
 
+## Actualització: CSV i NOMS
+
+- [Tutorials i ajuda](tutorials.html), amb captures de MakeCode, esquemes dels blocs i exemples de l’observatori amb dades simulades.
+- Desconnecta WebUSB de MakeCode després de transferir el programa; mantén el cable USB i connecta l’observatori per Web Serial.
+- Format automàtic, CSV o noms. CSV conserva l’ordre dels camps i la configuració local anterior. En mode NOMS, els noms habituals alimenten els gràfics locals i els camps de ThingSpeak s’assignen independentment amb desament automàtic.
+- S’ometen les lectures -999 i els camps sense valor; es mantenen les posicions dels camps CSV. S’envien les lectures vàlides disponibles sense esperar tots els sensors.
+- La freqüència s’estima després de tres lectures del mateix sensor i els avisos s’adapten a l’interval; abans d’aprendre’l no s’imposa una alarma fixa de 45 segons.
+- Amb la Write API Key, s’intenta identificar el canal amb una entrada d’estat, sense mesures inventades. La Read API Key és opcional per recuperar els noms privats. Les claus es desen localment al navegador, sense xifrar. Només s’indica confirmació si l’API retorna un entry_id vàlid.
+- Proves: `node test-protocol.cjs`; per al navegador, instal·la Playwright i executa `node qa.cjs` en un entorn amb Chrome. El test usa dades i respostes simulades, no un canal real.
+
 ## Ús en mode local (sense compte ni clau de ThingSpeak)
 1. Obre la [PWA publicada](https://isanch45.github.io/microbit-thingspeak-pwa/) amb Chrome.
 2. Programa les micro:bits perquè l'emissora enviï les lectures CSV per ràdio (grup 23) i la receptora escrigui cada missatge al port sèrie USB a 115200 bauds.

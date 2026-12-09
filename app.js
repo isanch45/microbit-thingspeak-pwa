@@ -21,7 +21,7 @@ const disableCloudEl = $("disableCloud");
 
 function log(msg) {
   const stamp = new Date().toLocaleTimeString();
-  logEl.textContent = `[${stamp}] ${msg}\n` + logEl.textContent;
+  logEl.textContent = (`[${stamp}] ${msg}\n` + logEl.textContent).slice(0,16000);
 }
 
 function setStatus(title, detail = "", kind = "") {
@@ -80,14 +80,18 @@ function saveApiKey() {
     renderCloudMode("Introdueix una Write API Key per activar l'enviament.");
     return false;
   }
+  const oldKey = getApiKey();
   localStorage.setItem("thingspeakWriteKey", key);
+  cloudChanged(oldKey,key);
   renderCloudMode();
   log("Write API Key desada en aquest dispositiu.");
   return true;
 }
 
 function disableCloud() {
+  const oldKey = getApiKey();
   localStorage.removeItem("thingspeakWriteKey");
+  cloudChanged(oldKey,"");
   apiKeyEl.value = "";
   renderCloudMode();
   log("Enviament a ThingSpeak desactivat.");
@@ -165,6 +169,7 @@ async function openPort(selectedPort) {
     throw err;
   }
 
+  resetData();
   keepReading = true;
   window.MicrobitWakeLock?.setConnected(true);
   window.SensorDashboard?.beginSession();
@@ -186,6 +191,7 @@ async function openPort(selectedPort) {
 
 async function disconnect(showStatus = true) {
   keepReading = false;
+  resetData();
   window.MicrobitWakeLock?.setConnected(false);
 
   try {
@@ -219,6 +225,7 @@ async function disconnect(showStatus = true) {
 async function readLoop() {
   const decoder = new TextDecoder();
   let buffer = "";
+  let resync = true;
 
   while (port && port.readable && keepReading) {
     reader = port.readable.getReader();
@@ -236,28 +243,16 @@ async function readLoop() {
           const line = buffer.slice(0, idx).replace(/\r/g, "").trim();
           buffer = buffer.slice(idx + 1);
 
-          if (line) {
-            await handleLine(line);
-          }
+          if (resync) {resync=false;continue;}
+          if (line && line.length <= 512) await handleLine(line);
         }
+        if (buffer.length > 512) {buffer="";resync=true;}
       }
     } finally {
       try { reader.releaseLock(); } catch {}
       reader = null;
     }
   }
-}
-
-function parseLine(line) {
-  const parts = line.split(",").map(v => v.trim()).filter(Boolean);
-  if (!parts.length) return [];
-
-  // Permet NODE,23,157,623; ignora NODE.
-  if (Number.isNaN(Number(parts[0]))) {
-    parts.shift();
-  }
-
-  return parts.slice(0, 8);
 }
 
 function showLastSubmission(fields, timestamp, state) {
@@ -273,56 +268,17 @@ function showLastSubmission(fields, timestamp, state) {
     lastSentDataEl.append(row);
   });
   lastSentTimeEl.textContent = new Date(timestamp).toLocaleString("ca-ES");
-  lastSentStatusEl.dataset.state = state;
-  lastSentStatusEl.textContent = state === "sent"
-    ? "Petició enviada · acceptació no verificada"
+  lastSentStatusEl.dataset.state = state === "confirmed" ? "sent" : state;
+  lastSentStatusEl.textContent = state === "confirmed"
+    ? "Entrada confirmada per ThingSpeak"
     : state === "error" ? "Error d'enviament" : "Enviant…";
 }
 
 async function handleLine(line) {
-  // Visualitza totes les lectures rebudes, incloses les que no s'envien pel límit de 15 s.
-  window.SensorDashboard?.ingest(line);
+  if(!ingestProtocol(line)) {log("Trama descartada: "+line.slice(0,120));return;}
   lastDataEl.textContent = "Rebut: " + line;
   log("Rebut: " + line);
-  if (port && keepReading && detailEl.textContent !== "Rebent dades per USB.") {
-    setStatus("✅ Micro:bit connectada", "Rebent dades per USB.", "ok");
-  }
-
-  const values = parseLine(line);
-  if (!values.length) return;
-
-  const now = Date.now();
-  if (now - lastSendAt < MIN_INTERVAL_MS) {
-    return;
-  }
-
-  const apiKey = getApiKey();
-  if (!apiKey) return; // Mode local: no hi ha cap petició al núvol.
-
-  const params = new URLSearchParams({ api_key: apiKey });
-  values.forEach((value, index) => params.set(`field${index + 1}`, value));
-
-  const url = `https://api.thingspeak.com/update.json?${params.toString()}`;
-
-  const sentFields = Array.from(params.entries()).filter(([name]) => /^field[1-8]$/.test(name));
-  const attemptedAt = Date.now();
-  showLastSubmission(sentFields, attemptedAt, "pending");
-  try {
-    // ThingSpeak accepta actualització per GET.
-    // no-cors permet fer la petició des d'una PWA encara que la resposta sigui opaca.
-    await fetch(url, {
-      method: "GET",
-      mode: "no-cors",
-      cache: "no-store"
-    });
-
-    lastSendAt = Date.now();
-    showLastSubmission(sentFields, attemptedAt, "sent");
-    log("Petició enviada a ThingSpeak.");
-  } catch (err) {
-    showLastSubmission(sentFields, attemptedAt, "error");
-    log("ThingSpeak: " + err);
-  }
+  if(port && keepReading) setStatus("Micro:bit connectada","Rebent dades per USB.","ok");
 }
 
 $("saveKey").addEventListener("click", saveApiKey);
@@ -337,6 +293,8 @@ navigator.serial?.addEventListener("disconnect", (event) => {
     log("El dispositiu USB s'ha desconnectat.");
     window.MicrobitWakeLock?.setConnected(false);
     port = null;
+    keepReading=false;
+    resetData();
   }
 });
 

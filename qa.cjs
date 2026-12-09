@@ -1,0 +1,32 @@
+const {chromium}=require("playwright");
+const fs=require("fs"),path=require("path"),http=require("http"),assert=require("node:assert/strict");
+const mime={".html":"text/html; charset=utf-8",".js":"application/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".webmanifest":"application/manifest+json"};
+const server=http.createServer((req,res)=>{const u=new URL(req.url,"http://localhost");const f=path.join(process.cwd(),u.pathname==="/"?"/index.html":u.pathname);if(!fs.existsSync(f)){res.writeHead(404);res.end();return;}res.writeHead(200,{"Content-Type":mime[path.extname(f)]||"application/octet-stream"});res.end(fs.readFileSync(f));});
+(async()=>{let browser;
+try{
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+browser=await chromium.launch({channel:"chrome",headless:true});
+const ctx=await browser.newContext({viewport:{width:1440,height:1200},serviceWorkers:"block"});const requests=[];
+await ctx.route("https://api.thingspeak.com/**",async route=>{const req=route.request();const body=new URLSearchParams(req.postData()||"");if(req.method()==="POST"){requests.push(Object.fromEntries(body));await route.fulfill({status:200,json:{entry_id:100+requests.length,channel_id:1234567},headers:{"access-control-allow-origin":"*"}});}else{await route.fulfill({status:200,json:{channel:{id:1234567,field1:"Temperatura",field2:"Humitat",field3:"PM2.5"}},headers:{"access-control-allow-origin":"*"}});}});
+const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));const url="http://127.0.0.1:"+server.address().port;
+await page.goto(url);await page.waitForLoadState("load");await page.evaluate(async()=>{disableCloud();await handleLine("23,108");});
+assert.equal(await page.locator("#sensor-temperature").isVisible(),true);assert.equal(await page.locator("#sensor-light").isVisible(),true);assert.equal(requests.length,0);
+await page.evaluate(async()=>{await handleLine("Temperatura:23.3");await handleLine("Humitat:56.2");await handleLine("Particules2.5:8");});await page.waitForTimeout(700);
+for(const id of ["temperature","humidity","pm25"])assert.equal(await page.locator("#sensor-"+id).isVisible(),true);
+assert.equal(await page.locator("#formatStatus").innerText(),"Per noms");
+await page.locator("#apiKey").fill("TEST-NOT-REAL");await page.locator("#saveKey").click();await page.waitForTimeout(1500);
+assert.equal(requests.length,1);assert.deepEqual(Object.keys(requests[0]).sort(),["api_key","status"]);
+assert.equal(await page.locator("#channelId").inputValue(),"1234567");
+for(const [i,n] of [[1,"Temperatura"],[2,"Humitat"],[3,"Particules2.5"]]){const e=page.getByLabel("Sensor Field "+i,{exact:true});await e.fill(n);await e.press("Tab");}
+await page.evaluate(async()=>{lastAttempt=Date.now()-16000;await handleLine("Temperatura:23.4");await handleLine("Humitat:-999");await handleLine("Particules2.5:9");});await page.waitForTimeout(2200);
+assert.equal(requests.length,2);assert.equal(requests[1].field1,"23.4");assert.equal(requests[1].field3,"9");assert.equal(requests[1].field2,undefined);
+assert.match(await page.locator("#lastSentStatus").innerText(),/confirmada/i);
+await page.evaluate(async()=>{await handleLine("Humitat:56.3");settings.mode="names";persist();});await page.waitForTimeout(650);
+await page.locator(".channel-details").evaluate(x=>x.open=true);
+await page.evaluate(()=>{document.querySelector(".app-header p").textContent="Observatori de sensors · DADES SIMULADES";});
+await page.screenshot({path:"guide-assets/tutorial-app.png"});
+await page.locator(".sidebar-cloud").screenshot({path:"guide-assets/tutorial-cloud.png"});
+await page.reload();await page.waitForTimeout(1200);assert.equal(await page.getByLabel("Sensor Field 3",{exact:true}).inputValue(),"Particules2.5");assert.equal(requests.length,2);
+await page.goto(url+"/tutorials.html");await page.waitForLoadState("load");assert.equal(await page.locator("img").evaluateAll(imgs=>imgs.every(x=>x.complete&&x.naturalWidth>0)),true);
+assert.deepEqual(errors,[]);console.log("BROWSER QA PASS: CSV, named charts, local-only, status initialization, mapping, partial send, persistence, tutorial images, no JS errors.");
+}catch(e){console.error(e);process.exitCode=1;}finally{if(browser)await browser.close();server.close();}})();

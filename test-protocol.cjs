@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),P=require("./protocol.js");
+assert.deepEqual(P.parse("23,,42"),{mode:"csv",values:["23",null,"42"]});
+assert.deepEqual(P.parse("HORT,23,-999,42"),{mode:"csv",values:["23",null,"42"]});
+assert.deepEqual(P.parse("Particules2.5:8"),{mode:"names",name:"Particules2.5",value:"8"});
+assert.equal(P.parse("Humitat:-999").value,null);
+assert.equal(P.parse("23,NaN,42"),null);
+assert.equal(P.parse("Humi\uFFFDtat:2"),null);
+assert.deepEqual(P.normalize({1:"T",2:"T",8:"H"}),{1:"T",8:"H"});
+const c=new P.Cadence();for(const t of [100,900100,1800100]){c.add("T",t);c.add("H",t+30);}assert.equal(c.interval(),900000);
+const b=new P.Pending();b.add("field1","23",10000);b.add("field3","42",10100);assert.deepEqual(b.take(10500,0),[]);assert.deepEqual(b.take(16000,0),[["field1","23"],["field3","42"]]);assert.deepEqual(b.take(32000,16000),[]);
+b.add("field2","50",40000);assert.deepEqual(b.take(71000,16000),[]);
+console.log("12 protocol checks passed");

@@ -1,5 +1,5 @@
-const CACHE = "microbit-thingspeak-v11";
-const ASSETS = ["./", "./index.html", "./app.js", "./dashboard.js", "./chart-options.js", "./chart-options-dialog.js", "./wake-lock.js", "./dashboard.css", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE = "microbit-thingspeak-v12";
+const ASSETS = ["./", "./index.html", "./app.js", "./protocol.js", "./named-ui.js", "./tutorials.html", "./guide-assets/makecode-download.png", "./guide-assets/makecode-connection-failed.png", "./guide-assets/tutorial-app.png", "./guide-assets/tutorial-cloud.png", "./dashboard.js", "./chart-options.js", "./chart-options-dialog.js", "./wake-lock.js", "./dashboard.css", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));

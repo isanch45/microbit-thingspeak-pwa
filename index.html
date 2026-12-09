@@ -23,6 +23,7 @@
     .ok { color:#067647; }
     .warn { color:#b54708; }
     .err { color:#b42318; }
+    .tutorial-link,.webusb-note a{color:#087b78;font-weight:650}.webusb-note{font-size:.85rem;line-height:1.45}.channel-details{margin-top:10px;font-size:.86rem}.channel-details label{margin-top:10px}#dataFormat{width:100%;padding:8px;font:inherit;border:1px solid #bbb;border-radius:8px;margin-top:8px}#namedMapping label{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;font-size:.82rem}#namedMapping input{padding:7px;min-width:0}#liveSensors div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}.reading-info{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:.85rem;margin:10px 0}.reading-info dd{margin:0;text-align:right}.reading-info dt{color:#667085}details summary{cursor:pointer;font-weight:650}
     code { background:#f2f4f7; padding:2px 5px; border-radius:5px; }
     #log { white-space:pre-wrap; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:.9rem; max-height:160px; overflow:auto; background:#f8fafc; padding:10px; border-radius:10px; }
 
@@ -36,7 +37,8 @@
     <span class="app-brand-mark" aria-hidden="true">◉</span>
     <div>
       <h1>Micro:bit → ThingSpeak</h1>
-      <p>Observatori de sensors</p>
+      <p>Observatori de sensors · CSV i NOMS</p>
+      <a class="tutorial-link" href="tutorials.html" target="_blank" rel="noopener">Tutorials i ajuda ↗</a>
     </div>
   </header>
 
@@ -52,6 +54,7 @@
         <div class="sidebar-label">Connexió</div>
         <button id="connect" class="primary side-connect">Connecta micro:bit</button>
         <button id="disconnect" class="side-disconnect">Desconnecta</button>
+        <p class="webusb-note">Abans de connectar, desconnecta WebUSB de MakeCode. <a href="tutorials.html#webusb" target="_blank" rel="noopener">Com fer-ho?</a></p>
         <div class="wake-control">
           <label class="wake-toggle" for="keepAwake">
             <input type="checkbox" id="keepAwake" checked>
@@ -61,6 +64,20 @@
         </div>
       </section>
 
+      <details class="card" open>
+        <summary>Format i emparellament de camps</summary>
+        <label for="dataFormat">Format de dades</label>
+        <select id="dataFormat"><option value="auto">Automàtic</option><option value="csv">Per comes (CSV)</option><option value="names">Per noms</option></select>
+        <p id="mappingNote" class="muted">Escriu el nom exacte o tria un sensor detectat. Desament automàtic.</p>
+        <div id="namedMapping"></div>
+        <button id="clearSensors">Neteja noms detectats</button>
+      </details>
+      <section class="card">
+        <div class="sidebar-label">Sensors en directe</div>
+        <div id="liveSensors">Esperant lectures.</div>
+        <dl class="reading-info"><dt>Format</dt><dd id="formatStatus"></dd><dt>Freqüència estimada</dt><dd id="cadenceStatus"></dd><dt>Última lectura</dt><dd id="lastReadingTime"></dd><dt>Pròxima prevista</dt><dd id="nextReadingTime"></dd></dl>
+        <p id="cadenceWarning" class="warn" aria-live="polite"></p>
+      </section>
       <section class="card sidebar-recent">
         <div class="sidebar-label">Última lectura rebuda</div>
         <div id="lastData" class="muted">Encara no hi ha dades.</div>
@@ -74,6 +91,12 @@
           <input id="apiKey" type="password" autocomplete="off" placeholder="Clau de ThingSpeak">
           <button id="saveKey">Desa la clau</button>
           <button id="disableCloud" disabled>Desactiva l'enviament</button>
+          <details class="channel-details"><summary>Canal i noms dels camps</summary>
+          <label for="channelId">ID del canal (automàtic o manual)</label><input id="channelId" inputmode="numeric" placeholder="ID">
+          <label for="readKey">Read API Key (canals privats)</label><input id="readKey" type="password" autocomplete="off">
+          <button id="refreshFields">Actualitza camps</button>
+          <p id="channelStatus" class="muted" aria-live="polite">La clau d'escriptura identifica el canal. El primer cop es pot crear una entrada d'estat sense mesures.</p>
+          <p class="muted">Les claus es desen en aquest navegador. No les comparteixis.</p></details>
         </div>
       </section>
 
@@ -99,7 +122,9 @@
   <script src="chart-options-dialog.js"></script>
   <script src="dashboard.js"></script>
   <script src="wake-lock.js"></script>
+  <script src="protocol.js"></script>
   <script src="app.js"></script>
+  <script src="named-ui.js"></script>
 </main>
 </body>
 </html>

@@ -11,7 +11,10 @@
     temperature: { name: "Temperatura", unit: "°C", symbol: "🌡️", color: "#dc524f", soft: "#fff1f0", decimals: 1 },
     humidity: { name: "Humitat", unit: "%", symbol: "💧", color: "#1786c8", soft: "#eaf5ff", decimals: 1 },
     pressure: { name: "Pressió baromètrica", unit: "hPa", symbol: "⏱️", color: "#8459d2", soft: "#f3eeff", decimals: 1 },
-    light: { name: "Lluminositat", unit: "nivell", symbol: "☀️", color: "#c98716", soft: "#fff6df", decimals: 0 }
+    light: { name: "Lluminositat", unit: "nivell", symbol: "☀️", color: "#c98716", soft: "#fff6df", decimals: 0 },
+    pm1: {name:"PM1.0",unit:"µg/m³",symbol:"PM",color:"#4b7284",soft:"#edf5f8",decimals:0},
+    pm25: {name:"PM2.5",unit:"µg/m³",symbol:"PM",color:"#287d70",soft:"#eaf7f3",decimals:0},
+    pm10: {name:"PM10",unit:"µg/m³",symbol:"PM",color:"#805d35",soft:"#f8f2e8",decimals:0}
   });
   const SENSOR_IDS = Object.keys(SENSORS);
   const PERIODS = { "30m": 1800000, "2h": 7200000, "24h": 86400000, "7d": 604800000, all: Infinity };
@@ -97,10 +100,15 @@
     return values.length && values.some(v => v !== null) ? values : null;
   }
 
+  function knownSensor(name) {
+    const n=String(name).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s/g,"");
+    const aliases={temperatura:"temperature",temperature:"temperature",temp:"temperature",humitat:"humidity",humidity:"humidity",hum:"humidity",pressio:"pressure",pressiobarometrica:"pressure",pressure:"pressure",llum:"light",lluminositat:"light",light:"light","pm1.0":"pm1",pm1:"pm1","pm2.5":"pm25",pm25:"pm25",pm10:"pm10","particules2.5":"pm25","particules1.0":"pm1",particules10:"pm10"};
+    return aliases[n]||"";
+  }
   function asSensorReading(point) {
     const result = {};
     for (let i = 0; i < point.values.length; i++) {
-      const key = state.settings.mapping[i];
+      const key = point.names ? knownSensor(point.names[i]) : state.settings.mapping[i];
       if (key && point.values[i] !== null && Number.isFinite(point.values[i])) {
         result[key] = point.values[i];
       }
@@ -362,17 +370,22 @@
   }
 
   function ingest(line) {
+    const values=readLine(line);
+    if(values)ingestValues(values);
+  }
+  function ingestValues(values,names=null) {
     if (state.demo) {
       state.demo = false;
       state.demoData = [];
       state.frozenSeries = Object.create(null);
       const btn = $("dashDemo"); if (btn) btn.textContent = "Veure demostració";
     }
-    const values = readLine(line);
-    if (!values) return;
+    if (!Array.isArray(values)||!values.some(Number.isFinite)) return;
     const point = { t: Date.now(), values };
+    if(names)point.names=names;
     const sensors = asSensorReading(point);
-    state.activeSensors = new Set(Object.keys(sensors));
+    if(names)for(const id of Object.keys(sensors))state.activeSensors.add(id);
+    else state.activeSensors = new Set(Object.keys(sensors));
     state.session = true;
     state.history.push(point);
     if (state.history.length > MAX_HISTORY) state.history.splice(0, state.history.length - MAX_HISTORY);
@@ -398,5 +411,5 @@
 
   buildInterface();
   render();
-  window.SensorDashboard = Object.freeze({ ingest, beginSession });
+  window.SensorDashboard = Object.freeze({ ingest, ingestValues, beginSession });
 })();
